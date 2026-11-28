@@ -1,0 +1,29 @@
+
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build files
+dist/
+dist-ssr/
+coverage/
+
+# Logs
+*.log
+
+# Temporary uploaded files
+backend/public/temp/
+
+# Editor files
+.vscode/
+.idea/
+
+# Local OCR language data
+backend/eng.traineddata
+
+# Standalone development test scripts
+backend/src/test-*.js
