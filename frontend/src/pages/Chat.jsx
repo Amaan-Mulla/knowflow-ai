@@ -4,9 +4,9 @@ import ReactMarkdown from 'react-markdown';
 import api from '../services/api';
 import './Chat.css';
 
-// Matches citations like: (Unit5_Business_Intelligence.pdf, Page 6)
+// Captures parentheticals; the citation parser below validates their contents.
 const INLINE_CITATION_REGEX =
-  /\(([^()\n]+\.pdf),\s*[Pp]age\s+(\d+)\)/g;
+  /\(((?:[^()\n]|\([^()\n]*\))*)\)/g;
 
 // Safe placeholder — no underscores, so Markdown will not split it
 const CITATION_PLACEHOLDER_REGEX = /%%KFCITE(\d+)%%/g;
@@ -34,19 +34,84 @@ function findMatchingSource(fileName, pageNumber, sources) {
     .toLowerCase();
   const page = Number(pageNumber);
 
-  if (!normalizedName || Number.isNaN(page)) {
+  if (!Number.isSafeInteger(page)) {
     return null;
   }
 
-  return (
-    (sources || []).find((source) => {
-      const sourceName = String(source.fileName || '')
-        .trim()
-        .toLowerCase();
+  const matches = (sources || []).filter((source) => {
+    const sourceName = String(source.fileName || '')
+      .trim()
+      .toLowerCase();
 
-      return sourceName === normalizedName && Number(source.pageNumber) === page;
-    }) || null
-  );
+    return (
+      Boolean(source.documentId) &&
+      (!normalizedName || sourceName === normalizedName) &&
+      Number(source.pageNumber) === page
+    );
+  });
+
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function parseCitationBody(body) {
+  const match = body.match(/^(?:(.+?\.pdf)\s*,\s*)?pages?\s+(.+)$/i);
+
+  if (!match) {
+    return null;
+  }
+
+  const pageRanges = [];
+
+  for (const pageReference of match[2].split(
+    /\s*,\s*(?:and\s+)?|\s+and\s+/i,
+  )) {
+    const pageMatch = pageReference
+      .trim()
+      .match(/^(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+
+    if (!pageMatch) {
+      return null;
+    }
+
+    const startPage = Number(pageMatch[1]);
+    const endPage = Number(pageMatch[2] || pageMatch[1]);
+
+    if (
+      !Number.isSafeInteger(startPage) ||
+      !Number.isSafeInteger(endPage) ||
+      endPage < startPage
+    ) {
+      return null;
+    }
+
+    pageRanges.push({ startPage, endPage });
+  }
+
+  return pageRanges.length > 0
+    ? { fileName: match[1]?.trim() || null, pageRanges }
+    : null;
+}
+
+function expandCitationPages(pageRanges, maxPageCount) {
+  const pageNumbers = new Set();
+
+  for (const { startPage, endPage } of pageRanges) {
+    const rangeSize = endPage - startPage + 1;
+
+    if (!Number.isSafeInteger(rangeSize) || rangeSize > maxPageCount) {
+      return null;
+    }
+
+    for (let pageNumber = startPage; pageNumber <= endPage; pageNumber += 1) {
+      pageNumbers.add(pageNumber);
+
+      if (pageNumbers.size > maxPageCount) {
+        return null;
+      }
+    }
+  }
+
+  return [...pageNumbers].sort((pageA, pageB) => pageA - pageB);
 }
 
 // Match citations on the RAW answer string BEFORE Markdown parsing.
@@ -58,20 +123,49 @@ function prepareMarkdownWithCitations(content, sources) {
 
   const processedContent = String(content || '').replace(
     INLINE_CITATION_REGEX,
-    (fullMatch, fileName, pageNumber) => {
-      const source = findMatchingSource(fileName, pageNumber, sources);
+    (fullMatch, citationBody) => {
+      const citation = parseCitationBody(citationBody);
 
-      if (!source) {
+      if (!citation) {
         return fullMatch;
       }
 
-      const index = citationMap.length;
-      citationMap.push({
-        source,
-        label: fullMatch,
-      });
+      const pageNumbers = expandCitationPages(
+        citation.pageRanges,
+        (sources || []).length,
+      );
 
-      return `%%KFCITE${index}%%`;
+      if (!pageNumbers) {
+        return fullMatch;
+      }
+
+      const resolvedCitations = pageNumbers.map((pageNumber) => ({
+        pageNumber,
+        source: findMatchingSource(citation.fileName, pageNumber, sources),
+      }));
+
+      if (
+        resolvedCitations.length === 0 ||
+        resolvedCitations.some(({ source }) => !source)
+      ) {
+        return fullMatch;
+      }
+
+      return resolvedCitations
+        .map(({ pageNumber, source }) => {
+          const index = citationMap.length;
+          const label =
+            resolvedCitations.length === 1
+              ? fullMatch
+              : citation.fileName
+                ? `(${citation.fileName}, page ${pageNumber})`
+                : `(Page ${pageNumber})`;
+
+          citationMap.push({ source, label });
+
+          return `%%KFCITE${index}%%`;
+        })
+        .join(' ');
     },
   );
 

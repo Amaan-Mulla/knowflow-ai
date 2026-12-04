@@ -738,7 +738,7 @@ ${question}
     // 10. Build sources only for cited pages present in the authorized context
     const sourcesByKey = new Map();
     const citationRegex =
-        /\((?:([^()\n]+?\.pdf)\s*,\s*)?pages?\s+(\d+(?:\s*[-\u2013]\s*\d+)?(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+(?:\s*[-\u2013]\s*\d+)?)*?)\)/gi;
+        /\((?:((?:[^()\n]|\([^()\n]*\))+?\.pdf)\s*,\s*)?pages?\s+(\d+(?:\s*[-\u2013]\s*\d+)?(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+(?:\s*[-\u2013]\s*\d+)?)*?)\)/gi;
     const answerText = String(parsed.answer || "");
     let citationMatch;
 

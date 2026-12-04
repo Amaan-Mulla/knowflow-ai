@@ -131,6 +131,19 @@ const runCitationCase = async (answer, expectedSources, options = {}) => {
         [["doc-a", 19]]
     );
     await runCitationCase(
+        "(BME_REPORT (1).pdf, pages 5 and 6)",
+        [["doc-a", 5], ["doc-a", 6]],
+        {
+            chunks: [
+                makeChunk("doc-a", 5),
+                makeChunk("doc-a", 6)
+            ],
+            documents: [
+                makeDocument("doc-a", "BME_REPORT (1).pdf")
+            ]
+        }
+    );
+    await runCitationCase(
         "(BLM - Unit 2.pdf, pages 19, 20)",
         [["doc-a", 19], ["doc-a", 20]]
     );
