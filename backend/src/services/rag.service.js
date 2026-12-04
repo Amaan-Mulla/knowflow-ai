@@ -738,31 +738,51 @@ ${question}
     // 10. Build sources only for cited pages present in the authorized context
     const sourcesByKey = new Map();
     const citationRegex =
-        /\((?:([^()\n]+?\.pdf)\s*,\s*)?pages?\s+(\d+)(?:\s*[-\u2013]\s*(\d+))?\)/gi;
+        /\((?:([^()\n]+?\.pdf)\s*,\s*)?pages?\s+(\d+(?:\s*[-\u2013]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-\u2013]\s*\d+)?)*)\)/gi;
     const answerText = String(parsed.answer || "");
     let citationMatch;
 
     while ((citationMatch = citationRegex.exec(answerText)) !== null) {
         const citedFileName = citationMatch[1]?.trim().toLowerCase();
-        const firstPage = Number(citationMatch[2]);
-        const lastPage = Number(citationMatch[3] || citationMatch[2]);
+        const citedPages = new Set();
 
-        if (
-            !Number.isSafeInteger(firstPage) ||
-            !Number.isSafeInteger(lastPage) ||
-            lastPage < firstPage
-        ) {
-            continue;
+        for (const pageReference of citationMatch[2].split(",")) {
+            const pageMatch = pageReference
+                .trim()
+                .match(/^(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
+
+            if (!pageMatch) {
+                continue;
+            }
+
+            const firstPage = Number(pageMatch[1]);
+            const lastPage = Number(pageMatch[2] || pageMatch[1]);
+
+            if (
+                !Number.isSafeInteger(firstPage) ||
+                !Number.isSafeInteger(lastPage) ||
+                lastPage < firstPage
+            ) {
+                continue;
+            }
+
+            for (const chunk of contextChunks) {
+                const pageNumber = Number(chunk.pageNumber);
+
+                if (
+                    Number.isSafeInteger(pageNumber) &&
+                    pageNumber >= firstPage &&
+                    pageNumber <= lastPage
+                ) {
+                    citedPages.add(pageNumber);
+                }
+            }
         }
 
         for (const chunk of contextChunks) {
             const pageNumber = Number(chunk.pageNumber);
 
-            if (
-                !Number.isSafeInteger(pageNumber) ||
-                pageNumber < firstPage ||
-                pageNumber > lastPage
-            ) {
+            if (!citedPages.has(pageNumber)) {
                 continue;
             }
 
