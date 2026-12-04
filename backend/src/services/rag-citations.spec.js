@@ -104,6 +104,9 @@ const getSourceKeys = sources =>
 const runCitationCase = async (answer, expectedSources, options = {}) => {
     generatedAnswer = answer;
     retrievedChunks = options.chunks || [
+        makeChunk("doc-a", 16),
+        makeChunk("doc-a", 17),
+        makeChunk("doc-a", 18),
         makeChunk("doc-a", 19),
         makeChunk("doc-a", 20),
         makeChunk("doc-a", 21),
@@ -129,6 +132,18 @@ const runCitationCase = async (answer, expectedSources, options = {}) => {
     );
     await runCitationCase(
         "(BLM - Unit 2.pdf, pages 19, 20)",
+        [["doc-a", 19], ["doc-a", 20]]
+    );
+    await runCitationCase(
+        "(BLM - Unit 2.pdf, pages 16, 17, and 18)",
+        [["doc-a", 16], ["doc-a", 17], ["doc-a", 18]]
+    );
+    await runCitationCase(
+        "(BLM - Unit 2.pdf, pages 18 and 19)",
+        [["doc-a", 18], ["doc-a", 19]]
+    );
+    await runCitationCase(
+        "(BLM - Unit 2.pdf, pages 19 and 20)",
         [["doc-a", 19], ["doc-a", 20]]
     );
     await runCitationCase(

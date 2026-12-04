@@ -738,7 +738,7 @@ ${question}
     // 10. Build sources only for cited pages present in the authorized context
     const sourcesByKey = new Map();
     const citationRegex =
-        /\((?:([^()\n]+?\.pdf)\s*,\s*)?pages?\s+(\d+(?:\s*[-\u2013]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-\u2013]\s*\d+)?)*)\)/gi;
+        /\((?:([^()\n]+?\.pdf)\s*,\s*)?pages?\s+(\d+(?:\s*[-\u2013]\s*\d+)?(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)\d+(?:\s*[-\u2013]\s*\d+)?)*?)\)/gi;
     const answerText = String(parsed.answer || "");
     let citationMatch;
 
@@ -746,7 +746,9 @@ ${question}
         const citedFileName = citationMatch[1]?.trim().toLowerCase();
         const citedPages = new Set();
 
-        for (const pageReference of citationMatch[2].split(",")) {
+        for (const pageReference of citationMatch[2].split(
+            /\s*,\s*(?:and\s+)?|\s+and\s+/i
+        )) {
             const pageMatch = pageReference
                 .trim()
                 .match(/^(\d+)(?:\s*[-\u2013]\s*(\d+))?$/);
