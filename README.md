@@ -105,9 +105,10 @@ MongoDB stores user accounts, document records, extracted chunks, and conversati
 2. When conversation history is available, the latest question is rewritten as a standalone query using the primary Gemini model. If rewriting fails, the original question is used.
 3. Semantic and keyword searches run in parallel with user ownership filters and, when selected, a document filter.
 4. Semantic results below `RAG_MIN_SIMILARITY_SCORE` are removed. Keyword results are not subject to that vector-score threshold.
-5. RRF combines the ranked results, and up to five chunks are used as context.
-6. If no chunks remain, the backend returns an unavailable response without calling the answer-generation model. Otherwise, Gemini is prompted to answer only from the retrieved context and return structured answerability and answer fields.
-7. The backend returns source metadata for supported answers and saves the user question, assistant answer, and sources in MongoDB.
+5. RRF combines the ranked results and retains up to 12 chunks. These chunks seed the answer context.
+6. The backend can expand the context with chunks from the same multi-page section in each retrieved document. Section boundaries are determined from page headings, and expansion is limited to the selected section's page range so it does not cross into the next detected section.
+7. If no chunks remain, the backend returns an unavailable response without calling the answer-generation model. Otherwise, Gemini is prompted to answer only from the retrieved and section-expanded context and return structured answerability and answer fields.
+8. For supported answers, the backend filters sources to pages cited in the generated answer. It supports page-only and filename-based citations, expands page ranges into individual pages, and removes duplicate sources by document ID and page number. Only pages in the authorized context are eligible. The backend saves the user question, assistant answer, and sources in MongoDB.
 
 The model prompt explicitly treats document text as reference data rather than instructions. The UI renders assistant Markdown and turns matching filename/page citations into links that retrieve the authenticated PDF and open it at the cited page.
 
@@ -115,12 +116,12 @@ The model prompt explicitly treats document text as reference data rather than i
 
 KnowFlow AI combines two retrieval methods:
 
-- **Semantic search:** The question is embedded with `gemini-embedding-2` and searched against dense vectors in Pinecone. The search returns up to five results and filters by the authenticated user and optional document.
-- **Keyword search:** MongoDB's text index searches stored chunk text. It returns up to ten ranked results using the same user and optional document filters.
+- **Semantic search:** The question is embedded with `gemini-embedding-2` and searched against dense vectors in Pinecone. The search returns up to ten results and filters by the authenticated user and optional document.
+- **Keyword search:** MongoDB's text index searches stored chunk text. It returns up to 15 ranked results using the same user and optional document filters.
 - **Similarity threshold:** `RAG_MIN_SIMILARITY_SCORE` filters Pinecone results only. The default is `0.50`.
-- **RRF:** The backend merges the ranked lists using the reciprocal rank formula `1 / (k + rank)`, with `k = 60`. Duplicate chunks are counted once per result list, and the fused ranking is capped at five chunks for answer context.
+- **RRF:** The backend combines the semantic and keyword ranked lists using reciprocal rank fusion, adding `1 / (k + rank)` for each result list in which a chunk appears, with `k = 60`. Duplicate chunks are counted once per list, and the fused ranking is capped at 12 chunks. Section-aware context expansion may then add other chunks from the selected sections.
 
-This approach lets exact terms and semantically similar passages both contribute to the answer context.
+Semantic search finds meaning-related passages, while keyword search can find exact terms; RRF combines their rankings so both can contribute to the answer context.
 
 ## Project Folder Structure
 
