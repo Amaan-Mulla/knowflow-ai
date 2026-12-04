@@ -4,7 +4,7 @@ const searchChunksByKeyword = async (
     query,
     userId,
     documentId = null,
-    limit = 10
+    limit = 15
 ) => {
     if (!userId) {
         throw new Error("User ID is required for document search");
@@ -35,7 +35,7 @@ const searchChunksByKeyword = async (
         filter.documentId = documentId;
     }
 
-    return Chunk.find(filter)
+    const candidates = await Chunk.find(filter)
         .select({
             _id: 0,
             documentId: 1,
@@ -48,6 +48,21 @@ const searchChunksByKeyword = async (
         .sort({ textScore: { $meta: "textScore" } })
         .limit(limit)
         .lean();
+
+    candidates.forEach((chunk, index) => {
+        console.log(
+            "[RAG] retrieval_candidate",
+            JSON.stringify({
+                searchType: "keyword",
+                originalRank: index + 1,
+                pageNumber: chunk.pageNumber,
+                chunkIndex: chunk.chunkIndex,
+                textScore: chunk.textScore
+            })
+        );
+    });
+
+    return candidates;
 };
 
 module.exports = searchChunksByKeyword;
